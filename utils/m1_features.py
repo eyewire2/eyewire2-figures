@@ -1,22 +1,37 @@
-"""Per-cell morphology features computed directly from a skeleton (SWC).
+"""Per-cell features of the M1 figure (``plot_M1_mosaics.ipynb``), taken from the figure dataframe where possible.
 
-Minimal copies of the eyewire2-datajoint feature definitions, for cells that are not (yet) in the
-figure dataframe:
+``m1_feature_table`` builds one row per M1 cell of the label sheet (see ``m1_features_alignment.md``):
+
+- cells in the dataframe: all features from the dataframe (``PARQUET_FEATURES``). The dendrite length is
+  ``total_length - axon_total_length`` (MorphoPyStat includes the axon in this export, see
+  ``axon_in_morphopy_stats.md``); it agrees with the skeleton's dendrite cable to ~1%.
+- cells not in the dataframe (export 2026-09-16): hull, centroid and dendrite length from the skeleton
+  (``skeleton_features``, same definitions; hull and centroid agree with the dataframe to < 1 um). The soma radius
+  is left missing: the skeleton's soma sphere is 0.5-1.8 um smaller than the dataframe's ``soma_rad_um``.
+- waviness for all cells from the skeleton (not in this export).
+
+Minimal copies of the eyewire2-datajoint feature definitions:
 
 - convex hull of the dendrites: ``datajoint/tables/convex_hull.py`` + ``utils/skel.py``
   (``compute_convex_hull_features``)
 - waviness ``excess_mean``: ``datajoint/tables/dendrite_waviness.py`` (only the parts needed for
   ``excess_mean``, same default parameters)
 """
+import os
 from collections import deque
 
 import numpy as np
+import pandas as pd
+import skeliner as sk
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import ConvexHull
 
 from mosaics import polygon_centroid
 
 DENDRITE_NTYPES = (3,)
+# Dataframe columns used by m1_feature_table (load them with data_io.load_df_all_neurons).
+PARQUET_FEATURES = ['Index', 'celltype_final', 'soma_rad_um', 'hull_area', 'hull_diameter', 'hull_points',
+                    'hull_center_x', 'hull_center_y', 'total_length', 'axon_total_length']
 
 
 # ---------------------------------------------------------------- convex hull (convex_hull.py)
@@ -140,18 +155,76 @@ def dendrite_length(nodes, edges, ntype):
     return float(np.linalg.norm(nodes[e[:, 0]] - nodes[e[:, 1]], axis=1).sum())
 
 
-def cell_features(skel):
-    """Soma, dendritic hull, cable density and waviness of one skeleton (in um, soma = node 0)."""
+def load_skeleton(skel_dir, cell_id):
+    return sk.io.load_skeleton_swc(os.path.join(skel_dir, f'{cell_id}.swc'))
+
+
+def skeleton_features(skel):
+    """Dendritic hull, its centroid and the dendrite length (no axon) of one skeleton, in um.
+
+    For cells that are not in the dataframe; same definitions as the dataframe columns.
+    """
     nodes, edges, ntype = skel.nodes, np.asarray(skel.edges), skel.ntype
     hull = convex_hull_features(nodes[np.isin(ntype, DENDRITE_NTYPES), :2])
-    length = dendrite_length(nodes, edges, ntype)
-    poly = hull['hull_points']
     return dict(
-        soma_x_um=nodes[0, 0], soma_y_um=nodes[0, 1], soma_z_um=nodes[0, 2],
-        soma_rad_um=float(np.mean(skel.soma.axes)),
-        **dict(zip(('hull_center_x', 'hull_center_y'), polygon_centroid(poly))),
+        **dict(zip(('hull_center_x', 'hull_center_y'), polygon_centroid(hull['hull_points']))),
         **hull,
-        dendrite_length=length,
-        dendrite_density=length / hull['hull_area'] * 1000,  # um per 1000 um^2 of hull
-        waviness=waviness_excess_mean(nodes, edges, ntype),
+        dendrite_length=dendrite_length(nodes, edges, ntype),
     )
+
+
+def skeleton_waviness(skel):
+    return waviness_excess_mean(skel.nodes, np.asarray(skel.edges), skel.ntype)
+
+
+def _match_sheet_to_parquet(sheet, df):
+    """Dataframe index of each sheet row: by Index, else by segment ID (as rgc_labels does); NaN if not in it."""
+    by_index = pd.Series(df.index, index=df['Index']).dropna()
+    by_index = by_index[~by_index.index.duplicated(keep=False)]
+    matched = []
+    for _, row in sheet.iterrows():
+        seg_ids = {int(row[c]) for c in ('Latest SegID', 'Proofread SegID') if pd.notna(row[c])}
+        if row['Index'] in by_index.index:
+            matched.append(by_index[row['Index']])
+        else:
+            hits = [s for s in seg_ids if s in df.index]
+            matched.append(hits[0] if len(hits) == 1 else np.nan)
+    return matched
+
+
+def m1_feature_table(df, sheet, skel_dir, celltype='M1'):
+    """One row per cell of ``celltype`` in the label sheet, indexed by its skeleton ID (Latest SegID).
+
+    Args:
+        df: ``data_io.load_df_all_neurons`` with at least ``PARQUET_FEATURES``.
+        sheet: the label sheets (``rgc_labels.load_label_sheets``).
+        skel_dir: folder with ``<Latest SegID>.swc`` of every cell (for the waviness and the missing cells).
+
+    Columns: ``Index``, ``parquet_id`` (dataframe index, <NA> if not in the dataframe), ``source`` ('parquet' / 'skeleton'),
+    ``soma_rad_um``, the hull (``hull_points``, ``hull_area``, ``hull_diameter``, ``hull_center_x/y``),
+    ``dendrite_length`` (um, without the axon), ``dendrite_density`` (um per 1000 um^2 of hull) and ``waviness``.
+    """
+    sheet = sheet[sheet['Cell Type'] == celltype]
+    parquet_ids = _match_sheet_to_parquet(sheet, df)
+    labelled = set(df.index[df.celltype_final == celltype])
+    assert {p for p in parquet_ids if pd.notna(p)} == labelled, 'sheet and dataframe disagree on the cells'
+
+    rows = []
+    for (_, row), pid in zip(sheet.iterrows(), parquet_ids):
+        cell_id = int(row['Latest SegID'])
+        skel = load_skeleton(skel_dir, cell_id)
+        if pd.notna(pid):
+            p = df.loc[pid]
+            feats = dict(
+                source='parquet', soma_rad_um=p.soma_rad_um, hull_points=np.stack(p.hull_points),
+                **{c: p[c] for c in ('hull_area', 'hull_diameter', 'hull_center_x', 'hull_center_y')},
+                dendrite_length=p.total_length - (0 if pd.isna(p.axon_total_length) else p.axon_total_length),
+            )
+        else:
+            feats = dict(source='skeleton', soma_rad_um=np.nan, **skeleton_features(skel))
+        rows.append(dict(id=cell_id, Index=row['Index'], **feats, waviness=skeleton_waviness(skel)))
+    m1 = pd.DataFrame(rows).set_index('id')
+    # Segment IDs do not fit a float: build the nullable column directly.
+    m1.insert(1, 'parquet_id', pd.array([int(p) if pd.notna(p) else None for p in parquet_ids], dtype='Int64'))
+    m1['dendrite_density'] = m1.dendrite_length / m1.hull_area * 1000
+    return m1
