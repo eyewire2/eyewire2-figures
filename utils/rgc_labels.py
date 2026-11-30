@@ -3,35 +3,42 @@
 The parquet (``df_all_neurons_*``) and the 09-16 main sheet carry the RGC type names of their export. The RGC types
 were renamed and refined later; the resource-paper subset lives in its own sheet (the "RGC types sheet", config keys
 ``file_prefix_rgc_types_sheet`` + ``version_rgc_types_sheet`` in ``spreadsheet_dir``). It has one row per cell of the
-31 resource-paper RGC types (Index, coordinates, IDs, Cell Class and Cell Type), plus a few override rows: cells of
-another class whose label in the newer main sheet is wrong (e.g. H3160, an AC labelled as an RGC type), with their
-class and an empty type. It is written by
+31 resource-paper RGC types (Index, coordinates, IDs, Cell Class and Cell Type), plus a few override rows: cells
+whose label in the newer main sheet is wrong (e.g. H3160, an AC labelled as an RGC type, or H5342, an RGC labelled
+M1 that is not M1), with their class and an empty type. It is written by
 ``eyewire2-morphological-clustering/notebooks/celltype_explorer/rgc_final/sheet_resource_paper.py``.
+
+A second, hand-written sheet (the "AC overrides sheet", config keys ``file_prefix_ac_overrides_sheet`` +
+``version_ac_overrides_sheet``) fixes single amacrine cells whose label in the dataset is wrong (e.g. cells labelled
+A17 that are not A17s). Same columns plus a free-text ``Comment``; an empty type means the type is unknown. Together
+the two are the "label sheets" (``load_label_sheets``); a cell must not be in both.
 
 Rules (the same for the parquet and for the main sheet):
 
-* A cell in the RGC types sheet gets its Cell Type and Cell Class from it. In the parquet these are both the final
+* A cell in a label sheet gets its Cell Type and Cell Class from it. In the parquet these are both the final
   labels (``celltype_final``/``cellclass_final``, decision 'refined', valid) and the human labels
   (``celltype``/``cellclass``, valid). An empty type in the sheet gives a missing (not valid) type.
 * Any other cell loses its type label (set to missing) if its class is RGC, or if its label is a resource-paper type
   name or an old name of a renamed type (``RENAMED``). Those labels are stale: the cell is no longer in that type, or
-  it is in a type that is not in the resource paper. Its class is kept.
+  it is in a type that is not in the resource paper. Its class is kept. (Only the RGC types sheet defines stale
+  labels: the AC overrides sheet changes only the cells it lists.)
 * All other labels (BCs, ACs including ON/OFF SAC, ...) are untouched.
 
-Three columns are added, all 'yes'/'no': ``Label from RGC types sheet``, ``Updated Cell Type``, ``Updated Cell Class``
+Three columns are added, all 'yes'/'no': ``Label from label sheet``, ``Updated Cell Type``, ``Updated Cell Class``
 (the label differs from the one in the parquet / main sheet). In the parquet the original values are kept in
 ``<column>_parquet`` columns, and ``celltype_final_parquet_renamed`` has the parquet's type under the new names (to
 tell a renamed type from a cell that moved to another type, e.g. for ``same_type_both_strong``).
 
 Cells are matched on ``Index`` (the main-sheet row id). In the parquet, cells without an Index are matched on their
-segment ID (the parquet index) against Latest SegID / Proofread SegID of the RGC types sheet, if that is unique.
+segment ID (the parquet index) against Latest SegID / Proofread SegID of the label sheets, if that is unique.
 """
 import os
 
 import numpy as np
 import pandas as pd
 
-FROM_SHEET, UPDATED_TYPE, UPDATED_CLASS = 'Label from RGC types sheet', 'Updated Cell Type', 'Updated Cell Class'
+FROM_SHEET, UPDATED_TYPE, UPDATED_CLASS = 'Label from label sheet', 'Updated Cell Type', 'Updated Cell Class'
+SHEET_COL = 'Sheet'   # which label sheet a row comes from: 'RGC' or 'AC'
 INDICATOR_COLS = [FROM_SHEET, UPDATED_TYPE, UPDATED_CLASS]
 
 # Type labels of the dataset export (parquet 2026-09-16-15h, sheet 2026-09-16) that were renamed: old -> new. Copied
@@ -80,16 +87,47 @@ def rgc_types_sheet_path(config):
 
 
 def load_rgc_types_sheet(config):
-    """The RGC types sheet (all columns as str), checked: unique Index, a type for every RGC, no type for other cells."""
+    """The RGC types sheet (all columns as str), checked: unique Index, a class for every cell, no type for non-RGCs.
+    RGC override rows have an empty type."""
     path = rgc_types_sheet_path(config)
     assert os.path.isfile(path), f"RGC types sheet not found: {path}"
     sheet = pd.read_csv(path, dtype=str)
     assert sheet['Index'].notna().all() and sheet['Index'].is_unique, 'RGC types sheet: Index missing or not unique'
     assert sheet['Cell Class'].notna().all(), 'RGC types sheet: rows without Cell Class'
     is_rgc = sheet['Cell Class'] == 'RGC'
-    assert sheet.loc[is_rgc, 'Cell Type'].notna().all(), 'RGC types sheet: RGC rows without Cell Type'
     assert sheet.loc[~is_rgc, 'Cell Type'].isna().all(), 'RGC types sheet: override rows (not RGC) with a Cell Type'
     return sheet
+
+
+def ac_overrides_sheet_path(config):
+    return os.path.abspath(os.path.join(
+        config['spreadsheet_dir'],
+        f"{config['file_prefix_ac_overrides_sheet']}{config['version_ac_overrides_sheet']}.csv"))
+
+
+def load_ac_overrides_sheet(config):
+    """The AC overrides sheet (all columns as str), checked: unique Index, class AC for every cell."""
+    path = ac_overrides_sheet_path(config)
+    assert os.path.isfile(path), f"AC overrides sheet not found: {path}"
+    sheet = pd.read_csv(path, dtype=str)
+    assert sheet['Index'].notna().all() and sheet['Index'].is_unique, 'AC overrides sheet: Index missing or not unique'
+    assert (sheet['Cell Class'] == 'AC').all(), 'AC overrides sheet: rows with a class other than AC'
+    return sheet
+
+
+def load_label_sheets(config):
+    """The RGC types sheet and the AC overrides sheet in one frame (column ``Sheet``: 'RGC' / 'AC')."""
+    rgc, ac = load_rgc_types_sheet(config), load_ac_overrides_sheet(config)
+    both = set(rgc['Index']) & set(ac['Index'])
+    assert not both, f'cells in both the RGC types and the AC overrides sheet: {sorted(both)}'
+    return pd.concat([rgc.assign(**{SHEET_COL: 'RGC'}), ac.assign(**{SHEET_COL: 'AC'})], ignore_index=True)
+
+
+def _rgc_sheet_types(sheet):
+    """Type names of the RGC types sheet (all rows if ``sheet`` is the RGC types sheet alone)."""
+    if SHEET_COL in sheet.columns:
+        sheet = sheet[sheet[SHEET_COL] == 'RGC']
+    return sheet['Cell Type']
 
 
 def _differs(a, b):
@@ -131,14 +169,14 @@ def match_parquet(df, sheet):
         match = match.where(~no_index, by_seg)
 
     dup = match.dropna()[match.dropna().duplicated()]
-    assert dup.empty, f'RGC types sheet rows matched to more than one parquet cell: {sheet.loc[dup, "Index"].tolist()}'
+    assert dup.empty, f'label sheet rows matched to more than one parquet cell: {sheet.loc[dup, "Index"].tolist()}'
     return match
 
 
 def apply_to_parquet(df, sheet, verbose=True):
-    """Apply the RGC types sheet to a ``df_all_neurons`` frame (needs the ``PARQUET_LABEL_COLS``). Returns a copy."""
+    """Apply the label sheets (``load_label_sheets``) to a ``df_all_neurons`` frame (needs the ``PARQUET_LABEL_COLS``). Returns a copy."""
     missing = [c for c in PARQUET_LABEL_COLS if c not in df.columns]
-    assert not missing, f'columns needed to apply the RGC types sheet are missing: {missing}'
+    assert not missing, f'columns needed to apply the label sheets are missing: {missing}'
     df = df.copy()
     for c in PARQUET_LABEL_COLS[1:]:
         df[f'{c}_parquet'] = df[c]
@@ -169,11 +207,11 @@ def apply_to_parquet(df, sheet, verbose=True):
     df.loc[in_sheet, 'valid_celltype'] = has_type
     df.loc[in_sheet, 'valid_cellclass'] = True
 
-    stale = _stale(df['celltype_final'], df['cellclass_final'], in_sheet, sheet['Cell Type'])
+    stale = _stale(df['celltype_final'], df['cellclass_final'], in_sheet, _rgc_sheet_types(sheet))
     df.loc[stale, 'celltype_final'] = np.nan
     df.loc[stale, 'celltype_final_decision'] = np.nan
     df.loc[stale, 'valid_celltype_final'] = False
-    stale_human = _stale(df['celltype'], df['cellclass_final'], in_sheet, sheet['Cell Type'])
+    stale_human = _stale(df['celltype'], df['cellclass_final'], in_sheet, _rgc_sheet_types(sheet))
     df.loc[stale_human, 'celltype'] = np.nan
     df.loc[stale_human, 'valid_celltype'] = False
 
@@ -183,14 +221,14 @@ def apply_to_parquet(df, sheet, verbose=True):
 
     if verbose:
         n_unmatched = len(sheet) - in_sheet.sum()
-        print(f"RGC types sheet: {in_sheet.sum()} / {len(sheet)} rows matched to the parquet "
+        print(f"Label sheets: {in_sheet.sum()} / {len(sheet)} rows matched to the parquet "
               f"({n_unmatched} cells are not in the parquet); {(df[UPDATED_TYPE] == 'yes').sum()} type and "
               f"{(df[UPDATED_CLASS] == 'yes').sum()} class labels changed, {stale.sum()} stale type labels removed")
     return df
 
 
 def apply_to_main_sheet(df_main, sheet, verbose=True):
-    """Apply the RGC types sheet to the main cell sheet (columns 'Index', 'Cell Type', 'Cell Class'). Returns a copy.
+    """Apply the label sheets to the main cell sheet (columns 'Index', 'Cell Type', 'Cell Class'). Returns a copy.
 
     The original values are kept in 'Cell Type (sheet)' and 'Cell Class (sheet)'.
     """
@@ -204,14 +242,14 @@ def apply_to_main_sheet(df_main, sheet, verbose=True):
     df.loc[in_sheet, 'Cell Type'] = df.loc[in_sheet, 'Index'].map(by_index['Cell Type'])
     df.loc[in_sheet, 'Cell Class'] = df.loc[in_sheet, 'Index'].map(by_index['Cell Class'])
 
-    stale = _stale(df['Cell Type'], df['Cell Class'], in_sheet, sheet['Cell Type'])
+    stale = _stale(df['Cell Type'], df['Cell Class'], in_sheet, _rgc_sheet_types(sheet))
     df.loc[stale, 'Cell Type'] = np.nan
 
     df[FROM_SHEET] = _yes_no(in_sheet)
     df[UPDATED_TYPE] = _yes_no(_differs(df['Cell Type'], df['Cell Type (sheet)']))
     df[UPDATED_CLASS] = _yes_no(_differs(df['Cell Class'], df['Cell Class (sheet)']))
     if verbose:
-        print(f"RGC types sheet: {in_sheet.sum()} / {len(sheet)} rows in the main sheet; "
+        print(f"Label sheets: {in_sheet.sum()} / {len(sheet)} rows in the main sheet; "
               f"{(df[UPDATED_TYPE] == 'yes').sum()} type and {(df[UPDATED_CLASS] == 'yes').sum()} class labels changed, "
               f"{stale.sum()} stale type labels removed")
     return df

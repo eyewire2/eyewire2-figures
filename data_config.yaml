@@ -29,6 +29,9 @@ file_prefix_map_sheet: "Eyewire II Proofread Cells Main List - EM-2p-mapping "
 # and the main sheet labels by utils/rgc_labels.py (data_io.load_df_all_neurons, data_2p_loader.load_df_rois_morph).
 version_rgc_types_sheet: "2026-11-25"
 file_prefix_rgc_types_sheet: "Eyewire II Proofread Cells Main List - RGC types resource paper "
+# Hand-written fixes of single AC labels (e.g. cells labelled A17 that are not A17s), applied the same way.
+version_ac_overrides_sheet: "2026-11-30"
+file_prefix_ac_overrides_sheet: "Eyewire II Proofread Cells Main List - AC type overrides "
 
 # Within data_2p_dir, written by eyewire2-functional-analysis: mouse-cam receptive fields, 2p <-> EM registration and
 # the per-field RF alignment (stimulus shift + EM stretch)
