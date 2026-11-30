@@ -11,7 +11,8 @@ file_prefix: "df_all_neurons_"
 
 version_ribbons: "2026-08-07-12h"
 file_prefix_ribbons: "df_ribbons_"
-file_opl_segments: "figS10_manuscript_opl_segments_proofread.csv"
+version_opl_segments: "2026-11-03"
+file_prefix_opl_segments: "figS10_opl_segments_proofread_"
 
 version_A17_inputs: "2026-10-30-11h"
 file_prefix_A17_inputs: "figS2_A17_ribbon_inputs_"
