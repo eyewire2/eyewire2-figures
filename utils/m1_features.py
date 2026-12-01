@@ -5,10 +5,12 @@
 - cells in the dataframe: all features from the dataframe (``PARQUET_FEATURES``). The dendrite length is
   ``total_length - axon_total_length`` (MorphoPyStat includes the axon in this export, see
   ``axon_in_morphopy_stats.md``); it agrees with the skeleton's dendrite cable to ~1%.
-- cells not in the dataframe (export 2026-09-16): hull, centroid and dendrite length from the skeleton
-  (``skeleton_features``, same definitions; hull and centroid agree with the dataframe to < 1 um). The soma radius
+- cells not in the dataframe (export 2026-09-16): soma position, hull, centroid and dendrite length from the skeleton
+  (``skeleton_features``, same definitions; soma (root node), hull and centroid agree with the dataframe to ~1 um). The soma radius
   is left missing: the skeleton's soma sphere is 0.5-1.8 um smaller than the dataframe's ``soma_rad_um``.
 - waviness for all cells from the skeleton (not in this export).
+- z-profile: ``polar_dens_z`` of the dataframe; for the missing cells the dendrite cable per z bin of the skeleton
+  (``skeleton_z_profile``, same bins; r = 0.99 with ``polar_dens_z`` for the cells in the dataframe).
 
 Minimal copies of the eyewire2-datajoint feature definitions:
 
@@ -30,8 +32,10 @@ from mosaics import polygon_centroid
 
 DENDRITE_NTYPES = (3,)
 # Dataframe columns used by m1_feature_table (load them with data_io.load_df_all_neurons).
-PARQUET_FEATURES = ['Index', 'celltype_final', 'soma_rad_um', 'hull_area', 'hull_diameter', 'hull_points',
-                    'hull_center_x', 'hull_center_y', 'total_length', 'axon_total_length']
+PARQUET_FEATURES = ['Index', 'celltype_final', 'soma_x_um', 'soma_y_um', 'soma_rad_um', 'hull_area', 'hull_diameter', 'hull_points',
+                    'hull_center_x', 'hull_center_y', 'total_length', 'axon_total_length', 'polar_dens_z']
+# z bins of polar_dens_z (eyewire2-datajoint morph_schema config): 80 bins of 0.5 um from -15.25 um.
+Z_EDGES = np.arange(-15.25, 25.001, 0.5)
 
 
 # ---------------------------------------------------------------- convex hull (convex_hull.py)
@@ -160,17 +164,28 @@ def load_skeleton(skel_dir, cell_id):
 
 
 def skeleton_features(skel):
-    """Dendritic hull, its centroid and the dendrite length (no axon) of one skeleton, in um.
+    """Soma position (root node), dendritic hull, its centroid and the dendrite length (no axon) of one skeleton, in um.
 
     For cells that are not in the dataframe; same definitions as the dataframe columns.
     """
     nodes, edges, ntype = skel.nodes, np.asarray(skel.edges), skel.ntype
     hull = convex_hull_features(nodes[np.isin(ntype, DENDRITE_NTYPES), :2])
     return dict(
+        soma_x_um=float(nodes[0, 0]), soma_y_um=float(nodes[0, 1]),
         **dict(zip(('hull_center_x', 'hull_center_y'), polygon_centroid(hull['hull_points']))),
         **hull,
         dendrite_length=dendrite_length(nodes, edges, ntype),
     )
+
+
+def skeleton_z_profile(skel, z_edges=Z_EDGES):
+    """Dendrite cable (um) per z bin, edges binned by their midpoint (as ``polar_dens_z``)."""
+    nodes, edges, ntype = skel.nodes, np.asarray(skel.edges), skel.ntype
+    is_d = np.isin(ntype, DENDRITE_NTYPES)
+    e = edges[is_d[edges[:, 0]] & is_d[edges[:, 1]]]
+    length = np.linalg.norm(nodes[e[:, 0]] - nodes[e[:, 1]], axis=1)
+    z_mid = (nodes[e[:, 0], 2] + nodes[e[:, 1], 2]) / 2
+    return np.histogram(z_mid, z_edges, weights=length)[0]
 
 
 def skeleton_waviness(skel):
@@ -201,8 +216,9 @@ def m1_feature_table(df, sheet, skel_dir, celltype='M1'):
         skel_dir: folder with ``<Latest SegID>.swc`` of every cell (for the waviness and the missing cells).
 
     Columns: ``Index``, ``parquet_id`` (dataframe index, <NA> if not in the dataframe), ``source`` ('parquet' / 'skeleton'),
-    ``soma_rad_um``, the hull (``hull_points``, ``hull_area``, ``hull_diameter``, ``hull_center_x/y``),
-    ``dendrite_length`` (um, without the axon), ``dendrite_density`` (um per 1000 um^2 of hull) and ``waviness``.
+    ``soma_x_um``, ``soma_y_um``, ``soma_rad_um``, the hull (``hull_points``, ``hull_area``, ``hull_diameter``, ``hull_center_x/y``),
+    ``dendrite_length`` (um, without the axon), ``dendrite_density`` (um per 1000 um^2 of hull), ``waviness`` and
+    ``z_profile`` (dendrite density per bin of ``Z_EDGES``).
     """
     sheet = sheet[sheet['Cell Type'] == celltype]
     parquet_ids = _match_sheet_to_parquet(sheet, df)
@@ -216,12 +232,14 @@ def m1_feature_table(df, sheet, skel_dir, celltype='M1'):
         if pd.notna(pid):
             p = df.loc[pid]
             feats = dict(
-                source='parquet', soma_rad_um=p.soma_rad_um, hull_points=np.stack(p.hull_points),
+                source='parquet', soma_x_um=p.soma_x_um, soma_y_um=p.soma_y_um, soma_rad_um=p.soma_rad_um, hull_points=np.stack(p.hull_points),
                 **{c: p[c] for c in ('hull_area', 'hull_diameter', 'hull_center_x', 'hull_center_y')},
                 dendrite_length=p.total_length - (0 if pd.isna(p.axon_total_length) else p.axon_total_length),
+                z_profile=np.asarray(p.polar_dens_z, dtype=float),
             )
         else:
-            feats = dict(source='skeleton', soma_rad_um=np.nan, **skeleton_features(skel))
+            feats = dict(source='skeleton', soma_rad_um=np.nan, **skeleton_features(skel),
+                         z_profile=skeleton_z_profile(skel))
         rows.append(dict(id=cell_id, Index=row['Index'], **feats, waviness=skeleton_waviness(skel)))
     m1 = pd.DataFrame(rows).set_index('id')
     # Segment IDs do not fit a float: build the nullable column directly.
