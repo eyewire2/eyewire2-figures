@@ -119,6 +119,27 @@ def load_registration(data_folder: str | Path = DATA_2P) -> dict:
     return _load_yaml(os.path.join(data_folder, _config["em_2p_registration_file"]))
 
 
+def load_em_2p_field_overlays(data_folder: str | Path = DATA_2P) -> dict:
+    """Load the precomputed 2p-on-EM field overlays, written by eyewire2-functional-analysis
+    (``scripts/preprocessing/em_2p_registration/field-overlays.py``).
+
+    Returns:
+        dict: field -> dict with the images ``em`` (uint8, EM at the 2p focal plane, 0 = no data), ``ogb``
+        (OGB-1, log scale 0-1) and ``sr101`` (SR101 without OGB-1 crosstalk, robust SDs), both float32 and NaN
+        outside the scan, plus the metadata from ``fields.json`` (image extents, field outline, ROIs with their
+        outline, match class and matched EM cell). Coordinates are EM um (x, y).
+    """
+    import json
+    folder = os.path.join(data_folder, _config["em_2p_field_overlays_dir"])
+    with open(os.path.join(folder, "fields.json")) as f:
+        meta = json.load(f)["fields"]
+    out = {}
+    for field, m in meta.items():
+        with np.load(os.path.join(folder, f"{field}.npz")) as z:
+            out[field] = dict(m, em=z["em"], ogb=z["ogb"].astype(np.float32), sr101=z["sr101"].astype(np.float32))
+    return out
+
+
 def load_rf_alignment(data_folder: str | Path = DATA_2P) -> dict:
     """Load the per-field RF alignment (stimulus shift from the moving bar, EM -> 2p stretch), estimated in
     eyewire2-functional-analysis (``scripts/analysis/rf_offsets/rf_offsets.py``)."""

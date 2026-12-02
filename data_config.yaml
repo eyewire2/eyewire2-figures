@@ -38,3 +38,6 @@ file_prefix_ac_overrides_sheet: "Eyewire II Proofread Cells Main List - AC type 
 mc_rf_file: "df_eyewire2_roi_level_mc_rf.parquet"
 em_2p_registration_file: "em_2p_registration.yaml"
 rf_alignment_file: "rf_alignment.yaml"
+# Precomputed 2p-on-EM field overlays (EM at the focal plane, 2p images, ROI + matched cell outlines), from
+# eyewire2-functional-analysis scripts/preprocessing/em_2p_registration/field-overlays.py
+em_2p_field_overlays_dir: "em_2p_field_overlays"
