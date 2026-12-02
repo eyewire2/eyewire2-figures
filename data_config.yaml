@@ -24,6 +24,8 @@ file_prefix_rbc_synapses: "fig8_df_rbc_synapse_"
 version_main_cells_sheet: "2026-09-16"
 file_prefix_main_cells_sheet: "Eyewire II Proofread Cells Main List - All Cells "
 file_prefix_map_sheet: "Eyewire II Proofread Cells Main List - EM-2p-mapping "
+# EM-2p mapping sheet: final version after the per-ROI match review (12 ROIs changed vs. 2026-09-16)
+version_map_sheet: "2026-11-21"
 
 # Resource-paper RGC types (renamed + refined after the export above), in spreadsheet_dir. Applied on top of the parquet
 # and the main sheet labels by utils/rgc_labels.py (data_io.load_df_all_neurons, data_2p_loader.load_df_rois_morph).
