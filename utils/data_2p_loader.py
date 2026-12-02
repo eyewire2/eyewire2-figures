@@ -13,7 +13,7 @@ DATA_2P = _config["data_2p_dir"]
 DATA_SS = _config["spreadsheet_dir"]
 
 MAIN_ALL_CELLS_SHEET = _config["file_prefix_main_cells_sheet"] + _config["version_main_cells_sheet"] + ".csv"
-MAP_SHEET = _config["file_prefix_map_sheet"] + _config["version_main_cells_sheet"] + ".csv"
+MAP_SHEET = _config["file_prefix_map_sheet"] + _config["version_map_sheet"] + ".csv"
 
 
 def load_parquet_df(filepath):
