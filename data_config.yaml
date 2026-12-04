@@ -43,3 +43,7 @@ rf_alignment_file: "rf_alignment.yaml"
 # Precomputed 2p-on-EM field overlays (EM at the focal plane, 2p images, ROI + matched cell outlines), from
 # eyewire2-functional-analysis scripts/preprocessing/em_2p_registration/field-overlays.py
 em_2p_field_overlays_dir: "em_2p_field_overlays"
+
+# Proofreaders' neuroglancer states (one JSON per cell; annotation layers such as "Hits Edge"), on the lab drive, not
+# in eyewire2-data. Read only. Notebooks that use them cache what they need next to their figure.
+ng_states_dir: "Y:/data/Eyewire2/morphologies-ew2/json"
