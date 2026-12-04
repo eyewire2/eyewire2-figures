@@ -140,6 +140,26 @@ def load_em_2p_field_overlays(data_folder: str | Path = DATA_2P) -> dict:
     return out
 
 
+def load_field_2p_images_retina(data_folder: str | Path = DATA_2P) -> dict:
+    """Load the high-res 2p scans of the fields in the retinal frame, written by eyewire2-functional-analysis
+    (``scripts/preprocessing/em_2p_registration/field-2p-images.py``), scaled as in
+    :func:`load_em_2p_field_overlays`.
+
+    Returns:
+        dict: field -> dict with ``ogb`` (OGB-1, log scale 0-1), ``sr101`` (SR101 without OGB-1 crosstalk, robust
+        SDs), both float32 and NaN outside the scan (row 0 = dorsal, col 0 = temporal), and ``extent_um``
+        (temporal-nasal x0, x1, ventral-dorsal y0, y1; for ``imshow(..., extent=extent_um)``).
+    """
+    import glob
+    folder = os.path.join(data_folder, _config["em_2p_field_overlays_dir"])
+    out = {}
+    for path in sorted(glob.glob(os.path.join(folder, "*_retina.npz"))):
+        with np.load(path) as z:
+            out[os.path.basename(path)[:-len("_retina.npz")]] = dict(
+                ogb=z["ogb"].astype(np.float32), sr101=z["sr101"].astype(np.float32), extent_um=z["extent_um"])
+    return out
+
+
 def load_rf_alignment(data_folder: str | Path = DATA_2P) -> dict:
     """Load the per-field RF alignment (stimulus shift from the moving bar, EM -> 2p stretch), estimated in
     eyewire2-functional-analysis (``scripts/analysis/rf_offsets/rf_offsets.py``)."""
