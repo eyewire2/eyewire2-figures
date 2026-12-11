@@ -92,15 +92,17 @@ Notebooks all `sys.path.append("../utils")` and import directly (no package inst
   (registration + RF alignment) and plotting sRFs/tRFs. A small copy of
   `eyewire2-functional-analysis` code (`plot_rf`, `registration`, `rf_alignment`), kept separate
   per the cross-repo policy below.
+- `rgc_labels.py` — applies the resource-paper RGC types sheet and the AC overrides sheet on
+  top of the parquet labels (`celltype_final`/`cellclass_final`).
+- `m1_features.py` — per-cell features for the M1 figure (`plot_M1_mosaics.ipynb`).
+- `text_layout.py` — text measuring and collision-free label placement.
 
 ## `notebooks/light_exposure/`
 
 A self-contained sub-project (own README) moved here from `eyewire2-functional-analysis`
 because its output figures are used in the paper. It vendors a copy of
-`eyewire2_functional_analysis`'s `stimulus`/`scanm` modules under `stim_utils/` rather than
-depending on that repo — see the workspace-level cross-repo policy below. Two of its four
-scripts require large stimulus-movie pickle files that aren't checked into any repo and must be
-placed manually; see its README for exactly which outputs are expected to fail without them.
+`eyewire2_functional_analysis`'s `stimulus`/`scanm` modules under `utils/stim_utils/` rather than
+depending on that repo — see the workspace-level cross-repo policy below. The stimulus movies it needs come from `data-2p/stimuli-as-movies/` in the shared dataset; see its README.
 
 ## Cross-repo conventions (from the workspace root CLAUDE.md)
 
@@ -108,4 +110,4 @@ This repo lives inside a multi-repo workspace of independent `eyewire2-*` repos.
 new utility code, check whether equivalent code already exists in a sibling repo (notably
 `eyewire2-functional-analysis`). Do not add a shared package dependency between repos to avoid
 duplication — each repo must stay independently installable/runnable; duplicate small
-utility code instead (as `notebooks/light_exposure/stim_utils/` does).
+utility code instead (as `utils/stim_utils/` does).

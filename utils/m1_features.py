@@ -1,10 +1,10 @@
 """Per-cell features of the M1 figure (``plot_M1_mosaics.ipynb``), taken from the figure dataframe where possible.
 
-``m1_feature_table`` builds one row per M1 cell of the label sheet (see ``m1_features_alignment.md``):
+``m1_feature_table`` builds one row per M1 cell of the label sheet:
 
 - cells in the dataframe: all features from the dataframe (``PARQUET_FEATURES``). The dendrite length is
-  ``total_length - axon_total_length`` (MorphoPyStat includes the axon in this export, see
-  ``axon_in_morphopy_stats.md``); it agrees with the skeleton's dendrite cable to ~1%.
+  ``total_length - axon_total_length`` (MorphoPyStat includes the axon in this export; fixed in
+  eyewire2-datajoint, not yet in this export); it agrees with the skeleton's dendrite cable to ~1%.
 - cells not in the dataframe (export 2026-09-16): soma position, hull, centroid and dendrite length from the skeleton
   (``skeleton_features``, same definitions; soma (root node), hull and centroid agree with the dataframe to ~1 um). The soma radius
   is left missing: the skeleton's soma sphere is 0.5-1.8 um smaller than the dataframe's ``soma_rad_um``.

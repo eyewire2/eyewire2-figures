@@ -67,10 +67,11 @@ uv run --with jupyter jupyter lab
 | Notebook | Figure |
 |---|---|
 | [plot_examples.ipynb](notebooks/plot_examples.ipynb) | Figure 1: Example cell morphologies |
+| [plot_pipeline_example.ipynb](notebooks/plot_pipeline_example.ipynb) | Figure 1A: Pipeline example cell (skeleton, flat skeleton, features) |
 | [plot_proofreading-stats.ipynb](notebooks/plot_proofreading-stats.ipynb) | Figure 2: Proofreading statistics |
 | [plot_cell_counts.ipynb](notebooks/plot_cell_counts.ipynb) | Figure 2: Cell type counts and statistics |
-| [plot_pipeline_examples.ipynb](notebooks/plot_pipeline_examples.ipynb) | Figure 3: Preprocessing pipeline |
 | [plot_cellclass_embedding.ipynb](notebooks/plot_cellclass_embedding.ipynb) | Figure 3: Examples and embedding of all neurons |
+| [plot_M1_mosaics.ipynb](notebooks/plot_M1_mosaics.ipynb) | Supplement to Figure 3: M1 RGC mosaic and size spectrum (`M1_mosaic_spectrum.svg`) |
 | [plot_BCs.ipynb](notebooks/plot_BCs.ipynb) | Figure 4: Bipolar cell types: examples, embeddings and mosaics |
 | [plot_RGCs.ipynb](notebooks/plot_RGCs.ipynb) | Figure 5: Retinal ganglion cell types: examples and mosaics |
 | [plot_RGC_mosaics.ipynb](notebooks/plot_RGC_mosaics.ipynb) | Supplement: examples and mosaics of all 31 RGC types, in the style of the BC figure (`rgc-mosaics-all.svg`) |
@@ -79,6 +80,7 @@ uv run --with jupyter jupyter lab
 | [plot_RGC_rfs.ipynb](notebooks/plot_RGC_rfs.ipynb) | Figure 6 panel next to G: mouse-cam RF (green / UV sRF with colorbar, tRF) of the example cell ROI 52 (`fig6G_roi52_rf.svg`); Figure 6 panels K, L: RFs of three sON alpha RGCs on their skeletons, and RF center size and position vs. the dendritic hull (`fig6KL_3cells.svg`). Output in `figures/calcium_data/` |
 | [plot_RGC_examples.ipynb](notebooks/plot_RGC_examples.ipynb) | Figure 6 panel H, I: Retinal ganglion cell example type responses |
 | [plot_response_overview.ipynb](notebooks/plot_response_overview.ipynb) | Figure 6 panel J: Overview of all functional responses |
+| [plot_RGC_light_adaptation.ipynb](notebooks/plot_RGC_light_adaptation.ipynb) | Supplement: light adaptation of example RGC types and ON SACs (`figures/calcium_data/RGC_light_adaptation/`) |
 | [plot_SACs.ipynb](notebooks/plot_SACs.ipynb) | Figure 7 A, B: Starburst amacrine cells: examples and mosaics |
 | [plot_stim_history.ipynb](notebooks/plot_stim_history.ipynb) | Figure 7 C-F: Light exposure analysis for all calcium imaged fields |
 | [plot_fig8_rbccircuit_panelE.ipynb](notebooks/plot_fig8_rbccircuit_panelE.ipynb) | Figure 8 panel E: Rod bipolar cell circuit cell examples |
