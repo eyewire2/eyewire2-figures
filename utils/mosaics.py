@@ -407,3 +407,28 @@ def polygon_centroid(hull_points):
     cy = np.sum((y + np.roll(y, -1)) * cross) / (6 * area)
 
     return np.array([cx, cy])
+
+
+def format_p(p):
+    """p-value with two decimals, or three below 0.01."""
+    return f"p = {p:.2f}" if p >= 0.01 else f"p = {p:.3f}"
+
+
+def draw_index_bars(ax, stat_res, color, ylabel, label='real', xtick_rotation=0, title_pad=5,
+                    random_fill='#c4c3bf', random_ink='#5c5b57'):
+    """Real regularity index (one field) vs. the random fields (mean +- SD, one dot each).
+
+    `stat_res` is one statistic of a `cell_mosaics.compare_to_random_*` result.
+    """
+    sims = stat_res['simulated'][~np.isnan(stat_res['simulated'])]
+    ax.bar(0, stat_res['observed'], width=0.6, color=color)
+    ax.bar(1, sims.mean(), width=0.6, color=random_fill, yerr=sims.std(), capsize=2,
+           error_kw={'elinewidth': 0.7, 'capthick': 0.7, 'ecolor': random_ink})
+    rng = np.random.default_rng(0)
+    ax.scatter(1 + rng.uniform(-0.17, 0.17, len(sims)), sims, s=2, color=random_ink,
+               linewidths=0, alpha=0.6, zorder=3)
+    ax.set_xticks([0, 1], [label, 'random'], rotation=xtick_rotation)
+    ax.set_xlim(-0.6, 1.6)
+    ax.spines[['left', 'bottom']].set_visible(True)
+    ax.set_ylabel(ylabel, labelpad=1)
+    ax.set_title(f"ratio {stat_res['ratio']:.2f}\n{format_p(stat_res['p_greater'])}", fontsize=7, pad=title_pad)

@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "adjusttext>=1.3.0",
-    "cell-mosaics>=0.1.3",
+    "cell-mosaics>=0.1.5",
     "fastparquet>=2026.5.0",
     "ipykernel>=7.2.0",
     "jupyterlab>=4.5.7",
@@ -34,4 +34,4 @@ dev = [
 # The latest PyPI release (0.1.1) predates the Voronoi border rule and the
 # soma-constrained random simulations used for the A17 mosaic figure; pin the
 # commit that added them until a newer release is on PyPI.
-cell-mosaics = { git = "https://github.com/berenslab/cell_mosaics", rev = "a68d4475f4fdf93f2d08e2979ef88a7e53d22b6b" }
+cell-mosaics = { git = "https://github.com/berenslab/cell_mosaics", rev = "6bc8ecbb63a87c7de9733a1c268801fc9ecdd7c0" }

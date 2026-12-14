@@ -84,7 +84,7 @@ bleach==6.3.0 \
     --hash=sha256:6f3b91b1c0a02bb9a78b5a454c92506aa0fdf197e1d5e114d2e00c6f64306d22 \
     --hash=sha256:fe10ec77c93ddf3d13a73b035abaac7a9f5e436513864ccdad516693213c65d6
     # via nbconvert
-cell-mosaics @ git+https://github.com/berenslab/cell_mosaics@72e189eeab1a13bb125ee6eb7cf5836a1fbab034
+cell-mosaics @ git+https://github.com/berenslab/cell_mosaics@6bc8ecbb63a87c7de9733a1c268801fc9ecdd7c0
     # via eyewire2-figures
 certifi==2026.5.20 \
     --hash=sha256:3c52e209ba0a4ad7aebe60436a4ab349c39e1e602e8c134221e546902ad25897 \
